@@ -11,7 +11,10 @@ def validate_machine_name(name):
     if len(name) > 100:
         return False, "El nombre de la máquina no puede exceder los 100 caracteres"
 
-    if not re.match(r'^[\w\s\-_]+$', name, re.UNICODE):
+    # El punto es válido: hay máquinas del catálogo con esa extensión en el
+    # nombre (p. ej. "Lfi.elf"). Sin él, sus writeups se rechazaban con
+    # «Campo 'maquina' inválido» aunque la máquina existiera.
+    if not re.match(r'^[\w\s.\-_]+$', name, re.UNICODE):
         return False, "El nombre de la máquina contiene caracteres no permitidos"
         
     return True, None

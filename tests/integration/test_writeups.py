@@ -120,6 +120,22 @@ class TestSubmitWriteup:
         )
         assert r.status_code == 200, r.text
 
+    def test_machine_name_with_dot_accepted(self, client, login_as, db):
+        # Regresión: "Lfi.elf" existe en el catálogo, pero el validador
+        # rechazaba el punto y el envío fallaba con "Campo 'maquina' inválido".
+        from dockerlabs.models import PendingWriteup
+
+        make_machine(db, nombre="Lfi.elf")
+        user = _jugador(db)
+        csrf = login_as(user)
+        r = client.post(
+            SUBMIT_URL, json={"maquina": "Lfi.elf", "url": "https://blog.test/lfi", "tipo": "texto"},
+            headers=csrf_headers(csrf),
+        )
+        assert r.status_code == 200, r.text
+        db.session.rollback()
+        assert PendingWriteup.query.filter_by(maquina="Lfi.elf", autor=user.username).first() is not None
+
     def test_creates_pending_not_published(self, client, login_as, db):
         from dockerlabs.models import PendingWriteup, Writeup
 

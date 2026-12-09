@@ -193,6 +193,9 @@ Las entradas de seguridad referencian su identificador de advisory
 
 ### Fixed
 
+- Enviar un writeup de una máquina con punto en el nombre (p. ej. `Lfi.elf`) fallaba con
+  «Campo 'maquina' inválido» aunque la máquina existiera; el validador de nombres ya admite
+  el punto.
 - BunkerLabs: eliminar un acceso con historial de entradas devolvía un error 500 (la clave
   foránea de `bunker_access_logs` impedía el borrado); ahora se borra junto con su historial.
 - BunkerLabs: el historial de un acceso salía siempre vacío y «Limpiar historial» llamaba a

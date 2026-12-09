@@ -50,6 +50,12 @@ class TestValidateMachineName:
         ok, _ = validate_machine_name("Máquina_Difícil-01")
         assert ok is True
 
+    def test_dotted_name_accepted(self):
+        # Hay máquinas reales con punto en el nombre (p. ej. "Lfi.elf");
+        # sus writeups no deben rechazarse como nombre inválido.
+        ok, _ = validate_machine_name("Lfi.elf")
+        assert ok is True
+
 
 class TestValidateAuthorName:
     @pytest.mark.parametrize("bad", ["<img>", 'a"b', "a'b", "a/b", "a\\b", "a&b", "a`b"])
