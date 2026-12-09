@@ -193,6 +193,10 @@ Las entradas de seguridad referencian su identificador de advisory
 
 ### Fixed
 
+- Registro: un alta pendiente caducada bloqueaba para siempre el registro con ese usuario o
+  correo (el aviso decía «espera 24h» pero el token caducado seguía en la tabla). Ahora los
+  tokens caducados se purgan y, si el correo no llegó, reintentar el registro reenvía el
+  enlace con un token nuevo en lugar de dejar al usuario atascado.
 - Enviar un writeup de una máquina con punto en el nombre (p. ej. `Lfi.elf`) fallaba con
   «Campo 'maquina' inválido» aunque la máquina existiera; el validador de nombres ya admite
   el punto.

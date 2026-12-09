@@ -137,16 +137,63 @@ def register_auth_routes(api_router, get_session, create_session_cookie, get_use
             return JSONResponse(status_code=400, content={"success": False, "message": "Este nombre de usuario coincide con el de un autor de máquina o writeup. Elige otro nombre de usuario."})
 
         from datetime import timedelta
+        from sqlalchemy import func as _func
         from dockerlabs.email import send_verification_email, is_smtp_configured
 
-        # Also block if there's already a pending verification for this username/email
+        smtp_ready = is_smtp_configured()
+        now = utcnow()
+
+        # Purga las altas caducadas. Antes se quedaban en la tabla para siempre
+        # y bloqueaban cualquier nuevo intento con el mismo usuario o correo,
+        # aunque el mensaje decía "espera 24h": pasadas las 24h el token seguía
+        # ahí y el usuario no podía ni registrarse ni verificar.
+        EmailVerificationToken.query.filter(
+            EmailVerificationToken.expires_at <= now
+        ).delete(synchronize_session=False)
+
+        # Misma alta todavía viva: si el correo no llegó, un segundo intento de
+        # registro reenvía el enlace con un token nuevo en vez de dejar al
+        # usuario atascado con "ya existe un registro pendiente".
+        pending_same = EmailVerificationToken.query.filter(
+            _func.lower(EmailVerificationToken.username) == username.lower(),
+            _func.lower(EmailVerificationToken.email) == email.lower(),
+        ).first()
+
+        if not smtp_ready and pending_same:
+            # Sin SMTP no hay enlace que enviar: se descarta el alta pendiente
+            # para poder crear la cuenta directamente.
+            db.session.delete(pending_same)
+            db.session.commit()
+            pending_same = None
+
+        if pending_same:
+            try:
+                pending_same.token = secrets.token_urlsafe(32)
+                pending_same.expires_at = now + timedelta(hours=24)
+                # Si al reintentar escribió otra contraseña, debe ser la que
+                # quede asociada al alta (antes se conservaba la primera).
+                pending_same.password_hash = pwd_hash
+                db.session.commit()
+                base_url = os.environ.get('APP_URL', '').rstrip('/') or str(request.base_url).rstrip('/')
+                await run_in_threadpool(
+                    send_verification_email, email, username, pending_same.token, base_url
+                )
+                return {"success": True, "verify_email": True}
+            except Exception:
+                logger.exception("Error reenviando verificacion pendiente")
+                db.session.rollback()
+                return JSONResponse(status_code=500, content={"success": False, "message": "No se pudo reenviar el correo de verificacion. Intentalo de nuevo en unos minutos."})
+
+        # Otra alta viva (mismo usuario con otro correo, o mismo correo con
+        # otro usuario) sí debe bloquear para evitar duplicados.
         pending_conflict = EmailVerificationToken.query.filter(
-            (EmailVerificationToken.username == username) | (EmailVerificationToken.email == email)
+            (_func.lower(EmailVerificationToken.username) == username.lower())
+            | (_func.lower(EmailVerificationToken.email) == email.lower())
         ).first()
         if pending_conflict:
             return JSONResponse(status_code=400, content={"success": False, "message": "Ya existe un registro pendiente para este usuario o correo. Revisa tu bandeja de entrada o espera 24h."})
 
-        if is_smtp_configured():
+        if smtp_ready:
             try:
                 token = secrets.token_urlsafe(32)
                 expires_at = utcnow() + timedelta(hours=24)

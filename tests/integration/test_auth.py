@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from tests.factories import (
+    make_email_verification_token,
     make_machine,
     make_password_reset_token,
     make_user,
@@ -232,6 +233,69 @@ class TestRegisterWithSmtp:
 
         r3 = client.post("/api/auth/login", json={"username": payload["username"], "password": payload["password"]})
         assert r3.status_code == 200
+
+    def test_expired_pending_token_does_not_block_registration(self, client, db, mock_smtp):
+        """Un alta caducada no puede bloquear el registro para siempre.
+
+        Regresión: el token caducado seguía en la tabla y el endpoint devolvía
+        "ya existe un registro pendiente... espera 24h" indefinidamente.
+        """
+        from dockerlabs.models import EmailVerificationToken
+
+        payload = _register_payload()
+        make_email_verification_token(
+            db,
+            username=payload["username"],
+            email=payload["email"],
+            expires_at=utcnow() - timedelta(minutes=1),
+        )
+
+        r = client.post("/api/auth/register", json=payload)
+        assert r.status_code == 200
+        assert r.json()["verify_email"] is True
+
+        db.session.rollback()
+        pending = EmailVerificationToken.query.filter_by(username=payload["username"]).all()
+        assert len(pending) == 1
+        assert pending[0].expires_at > utcnow()
+        assert len(mock_smtp) == 1
+
+    def test_retry_pending_registration_resends_a_fresh_link(self, client, db, mock_smtp):
+        """Si el correo no llegó, reintentar el registro reenvía el enlace."""
+        from dockerlabs.models import EmailVerificationToken
+
+        payload = _register_payload()
+        r1 = client.post("/api/auth/register", json=payload)
+        assert r1.status_code == 200
+        assert r1.json()["verify_email"] is True
+
+        db.session.rollback()
+        first = EmailVerificationToken.query.filter_by(username=payload["username"]).one()
+        first_token = first.token
+
+        retry = {**payload, "password": "NuevaPassw0rd!", "password2": "NuevaPassw0rd!"}
+        r2 = client.post("/api/auth/register", json=retry)
+        assert r2.status_code == 200
+        assert r2.json()["verify_email"] is True
+
+        db.session.rollback()
+        tokens = EmailVerificationToken.query.filter_by(username=payload["username"]).all()
+        assert len(tokens) == 1
+        assert tokens[0].token != first_token
+        assert len(mock_smtp) == 2
+        assert tokens[0].token in mock_smtp[1]["html"]
+
+        # Al completar el alta debe valer la contraseña del último intento.
+        r3 = client.get(f"/verify-email?token={tokens[0].token}")
+        assert r3.status_code == 200
+        r_new = client.post("/api/auth/login", json={
+            "username": payload["username"], "password": "NuevaPassw0rd!",
+        })
+        assert r_new.status_code == 200
+        r_old = client.post("/api/auth/login", json={
+            "username": payload["username"], "password": payload["password"],
+        })
+        assert r_old.status_code == 401
 
 
 class TestForgotPassword:
