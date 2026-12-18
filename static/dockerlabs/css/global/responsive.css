@@ -23,6 +23,122 @@
     }
 }
 
+/* --- Escritorio estrecho (769px–1199px): tarjetas de máquina en dos filas ---
+   Con la cuadrícula de 2 columnas la tarjeta no tiene espacio para
+   nombre + dificultad + acciones en una sola línea y los iconos quedan
+   recortados por el overflow:hidden del item. Se reordena el contenido:
+   fila 1 = nombre + etiqueta de dificultad, fila 2 = acciones. */
+@media (min-width: 769px) and (max-width: 1199px) {
+    .lista .maquina-item {
+        flex-wrap: wrap;
+        row-gap: 0.4rem;
+        column-gap: 0.6rem;
+        padding: 0.6rem 0.85rem;
+    }
+
+    /* Fila 1: nombre (con elipsis si es muy largo) + etiqueta */
+    .lista .maquina-item > span:first-child {
+        order: 1;
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .lista .maquina-item .etiqueta {
+        order: 2;
+        margin-left: 0;
+        min-width: 86px;
+        padding: 0.2rem 0.7rem;
+    }
+
+    /* Salto de línea forzado: ::before participa como ítem del layout flex */
+    .lista .maquina-item::before {
+        content: '';
+        order: 3;
+        flex-basis: 100%;
+        height: 0;
+    }
+
+    /* Fila 2: acciones (Descripción + iconos) */
+    .lista .maquina-item .acciones {
+        order: 4;
+        margin-left: 0;
+    }
+}
+
+/* --- Cabecera de filtros (home) en escritorio estrecho ---
+   769px–1014px: la barra completa NO cabe en una línea naturalmente
+   (~924px de contenido). Se compactan buscador, botones y filtros para
+   que todo quede en UNA sola línea (sin saltos), con el buscador
+   actuando de amortiguador: se estira para llenar el espacio sobrante. */
+@media (min-width: 769px) and (max-width: 1014px) {
+    .header-filters-row {
+        align-items: center;
+        column-gap: 0.25rem;
+    }
+
+    /* Buscador elástico: absorbe el espacio sobrante de la fila */
+    .header .busqueda-con-filtro {
+        display: flex;
+        flex: 1 1 120px;
+        max-width: 330px !important;
+    }
+
+    .header #buscador {
+        min-width: 0;
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+    }
+
+    /* Grupo de filtros de iconos más compacto */
+    .header .search-buttons-group {
+        gap: 1px;
+        padding: 2px;
+    }
+
+    .header .search-buttons-group .btn-category,
+    .header .search-buttons-group .btn-os,
+    .header .search-buttons-group .btn-filter {
+        min-width: 32px;
+        min-height: 32px;
+        padding: 0.3rem 0.4rem;
+    }
+
+    /* Writeups y Autores compactos */
+    .header-filters-row > #ranking,
+    .header-filters-row > #autores {
+        padding: 0.4rem 0.7rem;
+        font-size: 0.72rem;
+    }
+
+    /* Dificultad + ? + Academia compactos (mismo grupo, sin salto) */
+    .header-filters-row .d-flex.flex-wrap.gap-2.ms-auto {
+        gap: 0.3rem;
+    }
+
+    .header-filters-row #filtro-dificultad-btn {
+        padding: 0.35rem 0.6rem !important;
+        font-size: 0.68rem !important;
+        letter-spacing: 0.02em !important;
+    }
+
+    /* #academia se estiliza por ID en botones.css: hace falta ID aquí */
+    .header-filters-row #academia {
+        padding: 0.4rem 0.7rem;
+        font-size: 0.7rem;
+    }
+}
+
+/* Tramo mínimo (769px–789px): el hueco es tan justo que la base del
+   buscador baja a 100px para que la barra siga en una sola línea. */
+@media (min-width: 769px) and (max-width: 789px) {
+    .header .busqueda-con-filtro {
+        flex-basis: 100px;
+    }
+}
+
 @media (max-width: 768px) {
     body {
         padding-top: 71px;
